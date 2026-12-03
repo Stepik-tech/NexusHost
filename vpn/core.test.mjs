@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {config,ipv4,key,parseHandshake,publicKeyFromOutput,allowedRequest,origin} from './core.mjs';
+const k=Buffer.alloc(32,5).toString('base64');
+test('validates IPv4 and rejects command injection',()=>{assert.equal(ipv4('192.0.2.1'),'192.0.2.1');for(const s of ['1.2.3.4;echo x','::1','-oProxyCommand=x','999.0.0.1'])assert.throws(()=>ipv4(s))});
+test('keys',()=>{assert.equal(key(k),k);assert.throws(()=>key('a'))});
+test('full tunnel configuration',()=>{const c=config({host:'192.0.2.1',privateKey:k,serverKey:k});assert.match(c,/Endpoint = 192\.0\.2\.1:51820/);assert.match(c,/AllowedIPs = 0\.0\.0\.0\/0, ::\/0/)});
+test('provision response',()=>{assert.equal(publicKeyFromOutput('NEXUS_PUBLIC_KEY='+k),k);assert.throws(()=>publicKeyFromOutput('failure'))});
+test('handshake freshness',()=>{assert.equal(parseHandshake('peer 999',1000).handshakeFresh,true);assert.equal(parseHandshake('peer 500',1000).handshakeFresh,false);assert.equal(parseHandshake('peer 0',1000).lastHandshake,null)});
+test('loopback and browser origin restrictions',()=>{assert.ok(allowedRequest({host:'127.0.0.1:18764',origin,'sec-fetch-site':'same-origin'}));assert.ok(!allowedRequest({host:'evil.com'}));assert.ok(!allowedRequest({host:'127.0.0.1:18764',origin:'https://evil.com'}));assert.ok(!allowedRequest({host:'127.0.0.1:18764','sec-fetch-site':'cross-site'}))});
