@@ -18,12 +18,9 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Run local VPN tests when present
-        run: |
-          if [ -f vpn/core.test.mjs ] && [ -f vpn/http.test.mjs ]; then
-            node --test vpn/core.test.mjs vpn/http.test.mjs
-          fi
       - run: npm run build -- --base=./
+      - run: bash -n vpn/provision.sh
+      - run: npm run test:vpn
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
