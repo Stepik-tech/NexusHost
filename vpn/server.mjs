@@ -47,7 +47,8 @@ function reply(res,code,data,type='application/json'){res.writeHead(code,{'Conte
 async function body(req){let s='';for await(const chunk of req){s+=chunk;if(s.length>2048)throw Error('Слишком большой запрос')}return JSON.parse(s||'{}')}
 function authorized(req){const x=req.headers['x-nexus-token'];return typeof x==='string'&&Buffer.byteLength(x)===token.length&&timingSafeEqual(Buffer.from(x),Buffer.from(token))&&req.headers.origin===origin}
 const server=http.createServer(async(req,res)=>{
- if(!allowedRequest(req.headers))return reply(res,403,{error:'Только локальный доступ'});
+ const navigation=req.method==='GET'&&['/','/index.html'].includes(req.url)&&req.headers.host==='127.0.0.1:18764'&&!req.headers.origin&&req.headers['sec-fetch-mode']==='navigate'&&req.headers['sec-fetch-dest']==='document';
+ if(!navigation&&!allowedRequest(req.headers))return reply(res,403,{error:'Только локальный доступ'});
  try{
   const path=new URL(req.url,origin).pathname;
   if(req.method==='GET'&&(path==='/'||path==='/index.html'))return reply(res,200,await readFile(join(here,'..','dist','index.html'),'utf8'),'text/html; charset=utf-8');
