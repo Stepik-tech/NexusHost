@@ -52,15 +52,15 @@ export default function App() {
   const showNavbar = !NO_NAVBAR_PAGES.includes(currentPage);
 
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-screen bg-white">
       {showNavbar && <Navbar currentPage={currentPage} setCurrentPage={navigate} />}
 
       <main>
         {currentPage === 'home' && <HomePage setCurrentPage={navigate} />}
         {currentPage === 'pricing' && <PricingPage setCurrentPage={navigate} />}
         {currentPage === 'features' && <FeaturesPage setCurrentPage={navigate} />}
-        {currentPage === 'login' && <AuthPage mode="login" setCurrentPage={navigate} />}
-        {currentPage === 'register' && <AuthPage mode="register" setCurrentPage={navigate} />}
+        {currentPage === 'login' && <AuthPage key="login" mode="login" setCurrentPage={navigate} />}
+        {currentPage === 'register' && <AuthPage key="register" mode="register" setCurrentPage={navigate} />}
         {currentPage === 'dashboard' && isAuthenticated && <DashboardPage setCurrentPage={navigate} />}
         {currentPage === 'profile' && isAuthenticated && <ProfilePage setCurrentPage={navigate} />}
         {currentPage === 'billing' && isAuthenticated && <BillingPage setCurrentPage={navigate} />}
