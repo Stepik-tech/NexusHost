@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import {LayoutDashboard,Server,CreditCard,Settings,Layers,ArrowLeft} from 'lucide-react';
 import Navbar from './components/Navbar';
 import HomePage from './pages/HomePage';
 import PricingPage from './pages/PricingPage';
@@ -50,12 +51,16 @@ export default function App() {
   };
 
   const showNavbar = !NO_NAVBAR_PAGES.includes(currentPage);
+  const portal = isAuthenticated && AUTH_PAGES.includes(currentPage);
+  const jumpServers=()=>{navigate('dashboard');requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('server-inventory')?.scrollIntoView({behavior:'smooth',block:'start'})));};
 
   return (
     <div className="min-h-screen bg-white">
       {showNavbar && <Navbar currentPage={currentPage} setCurrentPage={navigate} />}
 
-      <main>
+      <div className={portal?'nh-portal-layout':undefined}>
+      {portal&&<aside className="nh-sidebar" aria-label="Control panel navigation"><p>Control panel</p>{[{id:'dashboard',label:'Overview',icon:LayoutDashboard},{id:'servers',label:'Servers',icon:Server},{id:'billing',label:'Billing',icon:CreditCard},{id:'profile',label:'Settings',icon:Settings}].map(({id,label,icon:Icon})=><button key={id} className={currentPage===id?'active':''} onClick={()=>id==='servers'?jumpServers():navigate(id)}><Icon size={19}/>{label}</button>)}<hr/><button onClick={()=>navigate('pricing')}><Layers size={19}/>Plans</button><button onClick={()=>navigate('home')}><ArrowLeft size={19}/>Back to website</button></aside>}
+      <main className={portal?'nh-portal-main':undefined}>
         {currentPage === 'home' && <HomePage setCurrentPage={navigate} />}
         {currentPage === 'pricing' && <PricingPage setCurrentPage={navigate} />}
         {currentPage === 'features' && <FeaturesPage setCurrentPage={navigate} />}
@@ -67,6 +72,7 @@ export default function App() {
         {currentPage === 'privacy' && <PrivacyPage setCurrentPage={navigate} />}
         {currentPage === 'terms' && <TermsPage setCurrentPage={navigate} />}
       </main>
+      </div>
     </div>
   );
 }
