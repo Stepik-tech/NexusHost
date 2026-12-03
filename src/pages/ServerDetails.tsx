@@ -1,0 +1,11 @@
+import {useState} from 'react';
+import {useAuthStore} from '../store/authStore';
+export default function ServerDetails({id,back,openVpn}:{id:string;back:()=>void;openVpn:()=>void}){
+ const {user,toggleServer,deleteServer,updateProfile}=useAuthStore();const server=user?.servers.find(s=>s.id===id);
+ const [name,setName]=useState(server?.name||''),[saved,setSaved]=useState(false);
+ if(!user||!server)return <div className="cp-page"><p>Сервер не найден.</p><button className="cp-button" onClick={back}>К списку серверов</button></div>;
+ return <div className="cp-page"><div className="cp-breadcrumb"><button onClick={back}>VPS / VDS</button> / {server.name}</div><div className="cp-heading"><h1>{server.name}</h1><button className="cp-button secondary" onClick={back}>К списку</button></div><div className="cp-grid">
+ <section className="cp-box"><h2>Информация о сервере</h2><div className="cp-body"><dl className="cp-dl">{[['ID',server.id],['Состояние',server.status],['Дата-центр',server.region],['Операционная система',server.os],['IP (демо)',server.ip],['CPU',server.cpu+' vCPU'],['RAM',server.ram+' GB'],['SSD',server.storage+' GB'],['Создан',server.createdAt]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><div className="cp-actions"><button className="cp-button" disabled={server.status==='provisioning'} onClick={()=>toggleServer(id)}>{server.status==='running'?'Остановить':'Запустить'}</button><button className="cp-button danger" onClick={()=>{if(confirm('Удалить демонстрационный сервер?')){deleteServer(id);back()}}}>Удалить</button></div></div></section>
+ <section className="cp-box"><h2>Настройки</h2><div className="cp-body"><form className="cp-form" onSubmit={e=>{e.preventDefault();if(!name.trim())return;updateProfile({servers:user.servers.map(s=>s.id===id?{...s,name:name.trim()}:s)});setSaved(true)}}><label>Название<input value={name} onChange={e=>{setName(e.target.value);setSaved(false)}} maxLength={80} required/></label><button className="cp-button">Сохранить</button>{saved&&<p role="status">Сохранено</p>}</form><hr/><p className="cp-hint">Этот сервер — локальная демонстрационная запись. Для управления купленным VPS используйте раздел VPN.</p><button className="cp-button secondary" onClick={openVpn}>Подключить внешний VPS</button></div></section>
+ </div></div>
+}
