@@ -1,350 +1,38 @@
-import { useState } from 'react';
-import {
-  Server, Plus, Activity, Cpu, HardDrive, Globe, Play, Square, Trash2,
-  AlertCircle, ChevronRight, TrendingUp, Shield, Zap, RefreshCw, X
-} from 'lucide-react';
-import { useAuthStore, PLAN_LIMITS, Plan } from '../store/authStore';
-
-interface DashboardPageProps {
-  setCurrentPage: (p: string) => void;
-}
-
-const osOptions = ['Ubuntu 22.04 LTS', 'Ubuntu 20.04 LTS', 'Debian 12', 'Debian 11', 'CentOS Stream 9', 'AlmaLinux 9', 'Rocky Linux 9', 'Fedora 40', 'Arch Linux'];
-const regionOptions = ['EU Frankfurt', 'EU Amsterdam', 'US New York', 'US Los Angeles', 'AP Singapore', 'AP Tokyo', 'AP Sydney', 'SA São Paulo', 'IN Mumbai'];
-
-const statusColors = {
-  running: 'bg-green-500',
-  stopped: 'bg-white/30',
-  provisioning: 'bg-yellow-500',
-  error: 'bg-red-500',
-};
-const statusText = {
-  running: 'Running',
-  stopped: 'Stopped',
-  provisioning: 'Provisioning...',
-  error: 'Error',
-};
-
-export default function DashboardPage({ setCurrentPage }: DashboardPageProps) {
-  const { user, addServer, deleteServer, toggleServer } = useAuthStore();
-  const [showCreate, setShowCreate] = useState(false);
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-  const [newServer, setNewServer] = useState({ name: '', region: regionOptions[0], os: osOptions[0] });
-  const [creating, setCreating] = useState(false);
-
-  if (!user) return null;
-
-  const limits = PLAN_LIMITS[user.plan as Plan];
-  const canCreate = user.servers.length < limits.servers;
-  const runningServers = user.servers.filter(s => s.status === 'running').length;
-  const totalCpu = user.servers.reduce((a, s) => a + (s.status === 'running' ? s.cpuUsage : 0), 0);
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newServer.name.trim()) return;
-    setCreating(true);
-    await new Promise(r => setTimeout(r, 500));
-    addServer({ name: newServer.name.trim(), region: newServer.region, os: newServer.os, cpu: limits.cpu, ram: limits.ram, storage: limits.storage, status: 'provisioning' });
-    setShowCreate(false);
-    setNewServer({ name: '', region: regionOptions[0], os: osOptions[0] });
-    setCreating(false);
-  };
-
-  return (
-    <div className="min-h-screen bg-black text-white pt-20 pb-16">
-      <div className="max-w-7xl mx-auto px-6">
-        {/* Header */}
-        <div className="flex items-center justify-between py-8 border-b border-white/10 mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-            <p className="text-white/40 text-sm mt-1">Welcome back, {user.name.split(' ')[0]} 👋</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="glass px-4 py-2 rounded-full border border-white/10 flex items-center gap-2">
-              <span className="text-xs text-white/40">Plan:</span>
-              <span className="text-xs font-semibold text-indigo-400 capitalize">{user.plan}</span>
-              <button onClick={() => setCurrentPage('pricing')} className="text-xs text-white/30 hover:text-white transition-colors ml-1">Upgrade</button>
-            </div>
-            <button
-              onClick={() => setShowCreate(true)}
-              disabled={!canCreate}
-              className="flex items-center gap-2 px-5 py-2.5 bg-white text-black text-sm font-semibold rounded-full hover:bg-white/90 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Plus className="w-4 h-4" />
-              New server
-            </button>
-          </div>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {[
-            { icon: Server, label: 'Total servers', value: `${user.servers.length} / ${limits.servers}`, sub: `${limits.servers - user.servers.length} slots available`, color: 'text-indigo-400' },
-            { icon: Activity, label: 'Running', value: `${runningServers}`, sub: `${user.servers.length - runningServers} stopped`, color: 'text-green-400' },
-            { icon: Cpu, label: 'Avg CPU load', value: runningServers ? `${Math.round(totalCpu / runningServers)}%` : '—', sub: 'Across running servers', color: 'text-orange-400' },
-            { icon: Shield, label: 'Uptime SLA', value: '99.99%', sub: 'Last 30 days', color: 'text-blue-400' },
-          ].map((stat, i) => (
-            <div key={i} className="glass rounded-2xl p-5 border border-white/8">
-              <div className="flex items-center justify-between mb-3">
-                <stat.icon className={`w-4 h-4 ${stat.color}`} />
-                <TrendingUp className="w-3.5 h-3.5 text-white/20" />
-              </div>
-              <p className="text-2xl font-bold text-white mb-0.5">{stat.value}</p>
-              <p className="text-xs text-white/30">{stat.label}</p>
-              <p className="text-xs text-white/20 mt-1">{stat.sub}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Plan usage bar */}
-        <div className="glass rounded-2xl p-5 border border-white/8 mb-8">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium text-white/60">Server quota usage</span>
-            <button onClick={() => setCurrentPage('pricing')} className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition-colors">
-              Upgrade plan <ChevronRight className="w-3 h-3" />
-            </button>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex-1 bg-white/5 rounded-full h-2 overflow-hidden">
-              <div
-                className="h-full bg-indigo-500 rounded-full transition-all duration-700"
-                style={{ width: `${(user.servers.length / limits.servers) * 100}%` }}
-              />
-            </div>
-            <span className="text-sm text-white/40 font-mono tabular-nums">{user.servers.length}/{limits.servers}</span>
-          </div>
-        </div>
-
-        {/* Server list */}
-        <div>
-          <div className="flex items-center justify-between mb-5">
-            <h2 className="text-lg font-semibold text-white">Your servers</h2>
-            <button className="text-white/30 hover:text-white transition-colors">
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
-
-          {user.servers.length === 0 ? (
-            <div className="glass rounded-3xl border border-white/10 border-dashed p-16 text-center">
-              <Server className="w-10 h-10 text-white/20 mx-auto mb-4" />
-              <p className="text-white/40 font-medium mb-2">No servers yet</p>
-              <p className="text-white/20 text-sm mb-6">Deploy your first server in 60 seconds</p>
-              <button
-                onClick={() => setShowCreate(true)}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white text-black text-sm font-semibold rounded-full hover:bg-white/90 transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                Create server
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {user.servers.map(server => (
-                <div key={server.id} className="glass rounded-2xl border border-white/8 hover:border-white/15 transition-all duration-200 p-5">
-                  <div className="flex items-center gap-4">
-                    {/* Status indicator */}
-                    <div className="relative flex-shrink-0">
-                      <div className={`w-10 h-10 rounded-xl ${server.status === 'running' ? 'bg-green-500/10' : server.status === 'provisioning' ? 'bg-yellow-500/10' : 'bg-white/5'} flex items-center justify-center`}>
-                        <Server className={`w-5 h-5 ${server.status === 'running' ? 'text-green-400' : server.status === 'provisioning' ? 'text-yellow-400' : 'text-white/30'}`} />
-                      </div>
-                      <div className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-black ${statusColors[server.status]} ${server.status === 'running' ? 'animate-pulse' : ''}`} />
-                    </div>
-
-                    {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="font-semibold text-white text-sm">{server.name}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${server.status === 'running' ? 'bg-green-500/15 text-green-400' : server.status === 'provisioning' ? 'bg-yellow-500/15 text-yellow-400' : 'bg-white/8 text-white/40'}`}>
-                          {statusText[server.status]}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-white/35">
-                        <span className="flex items-center gap-1"><Globe className="w-3 h-3" />{server.region}</span>
-                        <span>{server.os}</span>
-                        <span className="font-mono">{server.ip}</span>
-                      </div>
-                    </div>
-
-                    {/* Metrics */}
-                    <div className="hidden md:flex items-center gap-6">
-                      {[
-                        { icon: Cpu, label: 'CPU', value: server.status === 'running' ? `${server.cpuUsage}%` : '—', color: server.cpuUsage > 80 ? 'text-red-400' : server.cpuUsage > 60 ? 'text-orange-400' : 'text-white/60' },
-                        { icon: HardDrive, label: 'RAM', value: server.status === 'running' ? `${server.ramUsage}%` : '—', color: server.ramUsage > 80 ? 'text-red-400' : server.ramUsage > 60 ? 'text-orange-400' : 'text-white/60' },
-                        { icon: Zap, label: 'Uptime', value: server.uptime, color: 'text-white/60' },
-                      ].map((m, i) => (
-                        <div key={i} className="text-center">
-                          <div className="flex items-center gap-1 justify-center mb-0.5">
-                            <m.icon className="w-3 h-3 text-white/25" />
-                            <span className="text-xs text-white/25">{m.label}</span>
-                          </div>
-                          <span className={`text-sm font-semibold ${m.color}`}>{m.value}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <button
-                        onClick={() => toggleServer(server.id)}
-                        disabled={server.status === 'provisioning'}
-                        title={server.status === 'running' ? 'Stop server' : 'Start server'}
-                        className={`p-2 rounded-xl transition-all ${server.status === 'running' ? 'hover:bg-orange-500/10 hover:text-orange-400 text-white/40' : 'hover:bg-green-500/10 hover:text-green-400 text-white/40'} disabled:opacity-30 disabled:cursor-not-allowed`}
-                      >
-                        {server.status === 'running' ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                      </button>
-                      <button
-                        onClick={() => setDeleteConfirm(server.id)}
-                        title="Delete server"
-                        className="p-2 rounded-xl text-white/40 hover:bg-red-500/10 hover:text-red-400 transition-all"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Progress bars for running */}
-                  {server.status === 'running' && (
-                    <div className="mt-4 pt-4 border-t border-white/5 grid grid-cols-2 gap-3">
-                      {[
-                        { label: 'CPU', val: server.cpuUsage, color: server.cpuUsage > 80 ? 'bg-red-500' : 'bg-indigo-500' },
-                        { label: 'RAM', val: server.ramUsage, color: server.ramUsage > 80 ? 'bg-red-500' : 'bg-purple-500' },
-                      ].map(m => (
-                        <div key={m.label}>
-                          <div className="flex justify-between text-xs text-white/30 mb-1.5">
-                            <span>{m.label}</span><span>{m.val}%</span>
-                          </div>
-                          <div className="bg-white/5 rounded-full h-1.5 overflow-hidden">
-                            <div className={`h-full ${m.color} rounded-full transition-all duration-1000`} style={{ width: `${m.val}%` }} />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {server.status === 'provisioning' && (
-                    <div className="mt-4 pt-4 border-t border-white/5">
-                      <div className="flex items-center gap-2 text-xs text-yellow-400/70">
-                        <RefreshCw className="w-3 h-3 animate-spin" />
-                        Provisioning server, this usually takes under 60 seconds...
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!canCreate && (
-            <div className="mt-5 flex items-start gap-3 px-5 py-4 bg-orange-500/8 border border-orange-500/20 rounded-2xl">
-              <AlertCircle className="w-4 h-4 text-orange-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-orange-400">Server limit reached</p>
-                <p className="text-xs text-white/40 mt-0.5">Your {user.plan} plan allows {limits.servers} server{limits.servers > 1 ? 's' : ''}. <button onClick={() => setCurrentPage('pricing')} className="text-indigo-400 hover:text-indigo-300 transition-colors">Upgrade your plan</button> to add more.</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Create server modal */}
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="glass-dark rounded-3xl border border-white/15 w-full max-w-md p-8 shadow-2xl shadow-black">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h3 className="text-lg font-bold text-white">Deploy new server</h3>
-                <p className="text-xs text-white/40 mt-0.5">Configure and launch in seconds</p>
-              </div>
-              <button onClick={() => setShowCreate(false)} className="text-white/30 hover:text-white transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-white/50 mb-1.5 uppercase tracking-wide">Server name</label>
-                <input
-                  type="text"
-                  required
-                  value={newServer.name}
-                  onChange={e => setNewServer(n => ({ ...n, name: e.target.value }))}
-                  placeholder="e.g. web-production"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm placeholder-white/20 focus:outline-none focus:border-indigo-500/50 transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-white/50 mb-1.5 uppercase tracking-wide">Region</label>
-                <select
-                  value={newServer.region}
-                  onChange={e => setNewServer(n => ({ ...n, region: e.target.value }))}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500/50 transition-all"
-                >
-                  {regionOptions.map(r => <option key={r} value={r} className="bg-zinc-900">{r}</option>)}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-white/50 mb-1.5 uppercase tracking-wide">Operating system</label>
-                <select
-                  value={newServer.os}
-                  onChange={e => setNewServer(n => ({ ...n, os: e.target.value }))}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500/50 transition-all"
-                >
-                  {osOptions.map(o => <option key={o} value={o} className="bg-zinc-900">{o}</option>)}
-                </select>
-              </div>
-
-              {/* Plan specs */}
-              <div className="glass rounded-xl p-4 border border-white/8">
-                <p className="text-xs text-white/40 mb-3">Resources (based on your {user.plan} plan)</p>
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  {[
-                    { label: 'vCPUs', val: `${limits.cpu}` },
-                    { label: 'RAM', val: `${limits.ram} GB` },
-                    { label: 'SSD', val: `${limits.storage} GB` },
-                  ].map(r => (
-                    <div key={r.label} className="bg-white/3 rounded-lg py-2">
-                      <p className="text-base font-bold text-white">{r.val}</p>
-                      <p className="text-xs text-white/30">{r.label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={creating}
-                className="w-full py-3.5 bg-white text-black text-sm font-bold rounded-xl hover:bg-white/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {creating ? <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : <>Deploy server <Zap className="w-4 h-4" /></>}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete confirm modal */}
-      {deleteConfirm && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="glass-dark rounded-3xl border border-white/15 w-full max-w-sm p-8 shadow-2xl shadow-black text-center">
-            <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-5">
-              <Trash2 className="w-6 h-6 text-red-400" />
-            </div>
-            <h3 className="text-lg font-bold text-white mb-2">Delete server?</h3>
-            <p className="text-sm text-white/40 mb-7">This action cannot be undone. All data on this server will be permanently deleted.</p>
-            <div className="flex gap-3">
-              <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-3 bg-white/8 hover:bg-white/12 text-white text-sm font-medium rounded-xl transition-all">Cancel</button>
-              <button
-                onClick={() => { deleteServer(deleteConfirm); setDeleteConfirm(null); }}
-                className="flex-1 py-3 bg-red-500 hover:bg-red-400 text-white text-sm font-bold rounded-xl transition-all"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+import {useEffect,useRef,useState} from 'react';
+import {Server,Plus,Search,Activity,HardDrive} from 'lucide-react';
+import {useAuthStore,PLAN_LIMITS,Plan} from '../store/authStore';
+interface DashboardPageProps {setCurrentPage:(p:string)=>void}
+const regions=['EU Frankfurt','EU Amsterdam','US New York','US Los Angeles','AP Singapore','AP Tokyo','AP Sydney','SA São Paulo','IN Mumbai'];
+const systems=['Ubuntu 22.04 LTS','Ubuntu 20.04 LTS','Debian 12','Debian 11','CentOS Stream 9','AlmaLinux 9','Rocky Linux 9','Fedora 40','Arch Linux'];
+const statusText={running:'Running',stopped:'Stopped',provisioning:'Provisioning',error:'Error'};
+export default function DashboardPage({setCurrentPage}:DashboardPageProps){
+ const {user,addServer,deleteServer,toggleServer}=useAuthStore();
+ const [query,setQuery]=useState(''),[status,setStatus]=useState('all'),[create,setCreate]=useState(false),[remove,setRemove]=useState<string|null>(null);
+ const [form,setForm]=useState({name:'',region:regions[0],os:systems[0]});
+ const dialog=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const el=dialog.current;if(!el)return;if(create||remove){if(!el.open)el.showModal()}else if(el.open)el.close()},[create,remove]);
+ if(!user)return null;
+ const limits=PLAN_LIMITS[user.plan as Plan],canCreate=user.servers.length<limits.servers;
+ const running=user.servers.filter(s=>s.status==='running');
+ const filtered=user.servers.filter(s=>(status==='all'||s.status===status)&&[s.name,s.region,s.os,s.ip].join(' ').toLowerCase().includes(query.toLowerCase()));
+ function close(){setCreate(false);setRemove(null)}
+ function submit(e:React.FormEvent){e.preventDefault();if(!canCreate||!form.name.trim())return;addServer({name:form.name.trim(),region:form.region,os:form.os,cpu:limits.cpu,ram:limits.ram,storage:limits.storage,status:'provisioning'});setForm({name:'',region:regions[0],os:systems[0]});close()}
+ return <div className="nx-portal"><div className="nx-shell">
+ <div className="nx-button-row" style={{marginBottom:15}}><button className="nx-link" onClick={()=>setCurrentPage('home')}>Home</button><span className="nx-muted">/</span><span className="nx-muted">Overview</span></div>
+ <div className="flex items-start justify-between gap-4 flex-wrap mb-5"><div><h1 className="nx-page-title">Overview</h1><p className="nx-muted mt-2">Manage your virtual server inventory and account.</p></div><button className="nx-btn" disabled={!canCreate} onClick={()=>setCreate(true)}><Plus size={16}/> Create server</button></div>
+ <div className="nx-panel mb-5" style={{background:'#f0f6fb',borderColor:'#d6e5f1',padding:'12px 16px'}}><p className="nx-muted"><strong>Preview environment.</strong> Servers, IP addresses, usage and billing are simulated. No actual VPS is created.</p></div>
+ <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+ {[[Server,'Virtual servers',user.servers.length+' / '+limits.servers],[Activity,'Running',String(running.length)],[HardDrive,'Allocated RAM',user.servers.reduce((sum,s)=>sum+s.ram,0)+' GB'],[Activity,'Avg. CPU usage',running.length?Math.round(running.reduce((sum,s)=>sum+s.cpuUsage,0)/running.length)+'%':'—']].map(([Icon,label,value])=>{const Metric=Icon as typeof Server;return <div className="nx-panel" key={String(label)}><div className="flex items-center gap-2 nx-muted"><Metric size={17} color="#0067b8"/>{String(label)}</div><p style={{fontSize:27,fontWeight:600,marginTop:10}}>{String(value)}</p></div>})}
+ </div>
+ <section className="nx-panel mb-5"><div className="flex items-center justify-between flex-wrap gap-3"><div><h2>Subscription</h2><p className="nx-muted capitalize mt-1">{user.plan} plan · {user.servers.length} of {limits.servers} server slots in use</p></div><button className="nx-btn secondary" onClick={()=>setCurrentPage('pricing')}>Compare plans</button></div><div style={{height:6,background:'#e7e7e7',marginTop:16}}><div style={{height:6,background:'#0067b8',width:Math.min(100,user.servers.length/limits.servers*100)+'%'}}/></div></section>
+ <section className="nx-panel" style={{padding:0}}><div className="flex justify-between items-center flex-wrap gap-4 p-5"><div><h2>Virtual servers</h2><p className="nx-muted mt-1">{filtered.length} resources</p></div><div className="nx-button-row"><label className="flex items-center gap-2"><Search size={17}/><input aria-label="Search servers" className="nx-input" placeholder="Search resources" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter by status" className="nx-input" style={{width:'auto'}} value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option>{Object.entries(statusText).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div></div>
+ <div className="nx-table-wrap"><table className="nx-table"><thead><tr>{['Name','Status','Region','Operating system','IP address','Resources','Actions'].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>
+ {filtered.map(s=><tr key={s.id}><td><span className="flex items-center gap-2"><Server size={17} color="#0067b8"/><strong>{s.name}</strong></span></td><td><span className={'nx-status '+s.status}>{statusText[s.status]}</span></td><td>{s.region}</td><td>{s.os}</td><td>{s.ip}</td><td>{s.cpu} vCPU / {s.ram} GB / {s.storage} GB</td><td><button disabled={s.status==='provisioning'} onClick={()=>toggleServer(s.id)}>{s.status==='running'?'Stop':'Start'}</button><button style={{color:'#b42318'}} onClick={()=>setRemove(s.id)}>Delete</button></td></tr>)}
+ {filtered.length===0&&<tr><td colSpan={7} style={{textAlign:'center',padding:35,whiteSpace:'normal'}}><p className="nx-muted">{user.servers.length?'No resources match your search.':'There are no virtual servers in your workspace.'}</p>{!user.servers.length&&<button style={{marginTop:12}} onClick={()=>setCreate(true)} disabled={!canCreate}>Create your first server</button>}</td></tr>}
+ </tbody></table></div></section>
+ <div className="nx-button-row mt-5"><button className="nx-link" onClick={()=>setCurrentPage('profile')}>Account settings</button><button className="nx-link" onClick={()=>setCurrentPage('billing')}>Billing history</button></div>
+ <dialog ref={dialog} className="nx-dialog" onCancel={close} aria-labelledby="dialog-title">
+ {create?<><h2 id="dialog-title" style={{fontSize:22,fontWeight:600,marginBottom:18}}>Create virtual server</h2><form className="nx-form" onSubmit={submit}><label><span className="nx-label">Server name</span><input autoFocus className="nx-input" required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label><span className="nx-label">Region</span><select className="nx-input" value={form.region} onChange={e=>setForm({...form,region:e.target.value})}>{regions.map(r=><option key={r}>{r}</option>)}</select></label><label><span className="nx-label">Operating system</span><select className="nx-input" value={form.os} onChange={e=>setForm({...form,os:e.target.value})}>{systems.map(r=><option key={r}>{r}</option>)}</select></label><p className="nx-muted">{limits.cpu} vCPU · {limits.ram} GB RAM · {limits.storage} GB SSD</p><div className="nx-button-row"><button type="submit" className="nx-btn" disabled={!canCreate}>Create sample server</button><button type="button" className="nx-btn secondary" onClick={close}>Cancel</button></div></form></>:remove?<><h2 id="dialog-title" style={{fontSize:22,fontWeight:600}}>Delete server?</h2><p className="nx-muted my-4">Remove {user.servers.find(s=>s.id===remove)?.name} from the sample workspace.</p><div className="nx-button-row"><button className="nx-btn" style={{background:'#b42318',borderColor:'#b42318'}} onClick={()=>{deleteServer(remove);close()}}>Delete</button><button className="nx-btn secondary" onClick={close}>Cancel</button></div></>:null}
+ </dialog>
+ </div></div>
 }
